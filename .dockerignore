@@ -1,0 +1,59 @@
+# Docker ignore file for Vorpal
+
+# Git
+.git
+.gitignore
+.github
+
+# Build outputs
+target/
+**/target/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Environment
+.env
+.envrc
+
+# Terraform
+terraform/.terraform/
+terraform/*.tfstate
+terraform/*.tfstate.backup
+terraform/.terraform.lock.hcl
+
+# Documentation (not needed in image)
+*.md
+!README.md
+docs/
+*.svg
+*.jpg
+*.png
+
+# Testing
+.lima/
+lima.yaml
+
+# Logs
+*.log
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Vorpal runtime (don't include in image)
+Vorpal.lock
+/var/lib/vorpal/
+
+# Scripts not needed in image
+script/
+makefile

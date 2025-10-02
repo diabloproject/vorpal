@@ -1,0 +1,505 @@
+---
+# Namespace for Vorpal services
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vorpal
+  labels:
+    app: vorpal
+
+---
+# Secret for TLS certificates and service authentication
+# Note: You must populate these with actual certificate data after generating keys
+# Run: vorpal system keys generate
+# Then base64 encode the contents of /var/lib/vorpal/key/* files
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vorpal-tls
+  namespace: vorpal
+type: Opaque
+data:
+  ca.pem: ""           # Base64 encoded CA certificate
+  service.pem: ""      # Base64 encoded service certificate
+  service.key: ""      # Base64 encoded service private key
+  service.secret: ""   # Base64 encoded service authentication token
+
+---
+# ConfigMap for Vorpal configuration
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: vorpal-config
+  namespace: vorpal
+data:
+  VORPAL_PORT: "23151"
+  RUST_LOG: "info"
+  VORPAL_KEY_PATH: "/var/lib/vorpal/key"
+  VORPAL_OUTPUT_PATH: "/var/lib/vorpal/output"
+
+---
+# PersistentVolumeClaim for artifact storage (shared across services)
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vorpal-artifacts
+  namespace: vorpal
+spec:
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 100Gi
+  storageClassName: standard  # Adjust based on your cluster
+
+---
+# PersistentVolumeClaim for registry data
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vorpal-registry-data
+  namespace: vorpal
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 50Gi
+  storageClassName: standard  # Adjust based on your cluster
+
+---
+# Deployment: Registry Service (Agent + Registry)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vorpal-registry
+  namespace: vorpal
+  labels:
+    app: vorpal
+    component: registry
+spec:
+  replicas: 1  # Single instance for registry
+  selector:
+    matchLabels:
+      app: vorpal
+      component: registry
+  template:
+    metadata:
+      labels:
+        app: vorpal
+        component: registry
+    spec:
+      containers:
+      - name: registry
+        image: vorpal:latest  # Replace with your Docker registry/image
+        imagePullPolicy: IfNotPresent
+        command:
+          - /usr/local/bin/vorpal
+        args:
+          - services
+          - start
+          - --services
+          - agent,registry
+          - --port
+          - "23151"
+        ports:
+        - containerPort: 23151
+          name: grpc
+          protocol: TCP
+        env:
+        - name: VORPAL_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: vorpal-config
+              key: VORPAL_PORT
+        - name: RUST_LOG
+          valueFrom:
+            configMapKeyRef:
+              name: vorpal-config
+              key: RUST_LOG
+        - name: VORPAL_KEY_PATH
+          valueFrom:
+            configMapKeyRef:
+              name: vorpal-config
+              key: VORPAL_KEY_PATH
+        - name: VORPAL_OUTPUT_PATH
+          valueFrom:
+            configMapKeyRef:
+              name: vorpal-config
+              key: VORPAL_OUTPUT_PATH
+        # Optional: Uncomment for S3 backend
+        # - name: AWS_ACCESS_KEY_ID
+        #   valueFrom:
+        #     secretKeyRef:
+        #       name: aws-credentials
+        #       key: access-key-id
+        # - name: AWS_SECRET_ACCESS_KEY
+        #   valueFrom:
+        #     secretKeyRef:
+        #       name: aws-credentials
+        #       key: secret-access-key
+        # - name: AWS_DEFAULT_REGION
+        #   value: "us-east-1"
+        volumeMounts:
+        - name: tls-certs
+          mountPath: /var/lib/vorpal/key
+          readOnly: true
+        - name: artifacts
+          mountPath: /var/lib/vorpal/output
+        - name: registry-data
+          mountPath: /var/lib/vorpal/registry
+        resources:
+          requests:
+            memory: "2Gi"
+            cpu: "1000m"
+          limits:
+            memory: "4Gi"
+            cpu: "2000m"
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - "ps aux | grep -v grep | grep vorpal"
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          tcpSocket:
+            port: 23151
+          initialDelaySeconds: 10
+          periodSeconds: 5
+      volumes:
+      - name: tls-certs
+        secret:
+          secretName: vorpal-tls
+      - name: artifacts
+        persistentVolumeClaim:
+          claimName: vorpal-artifacts
+      - name: registry-data
+        persistentVolumeClaim:
+          claimName: vorpal-registry-data
+
+---
+# Service: Registry (exposed internally and externally)
+apiVersion: v1
+kind: Service
+metadata:
+  name: vorpal-registry
+  namespace: vorpal
+  labels:
+    app: vorpal
+    component: registry
+spec:
+  type: LoadBalancer  # Change to ClusterIP for internal-only, or NodePort
+  ports:
+  - port: 23151
+    targetPort: 23151
+    protocol: TCP
+    name: grpc
+  selector:
+    app: vorpal
+    component: registry
+
+---
+# Deployment: Worker (Linux ARM64)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vorpal-worker-aarch64-linux
+  namespace: vorpal
+  labels:
+    app: vorpal
+    component: worker
+    arch: aarch64
+    os: linux
+spec:
+  replicas: 2  # Scale based on load
+  selector:
+    matchLabels:
+      app: vorpal
+      component: worker
+      arch: aarch64
+      os: linux
+  template:
+    metadata:
+      labels:
+        app: vorpal
+        component: worker
+        arch: aarch64
+        os: linux
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: arm64
+        kubernetes.io/os: linux
+      containers:
+      - name: worker
+        image: vorpal:latest  # Replace with your Docker registry/image
+        imagePullPolicy: IfNotPresent
+        command:
+          - /usr/local/bin/vorpal
+        args:
+          - services
+          - start
+          - --services
+          - worker
+          - --port
+          - "23151"
+        ports:
+        - containerPort: 23151
+          name: grpc
+          protocol: TCP
+        env:
+        - name: VORPAL_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: vorpal-config
+              key: VORPAL_PORT
+        - name: RUST_LOG
+          valueFrom:
+            configMapKeyRef:
+              name: vorpal-config
+              key: RUST_LOG
+        - name: VORPAL_KEY_PATH
+          valueFrom:
+            configMapKeyRef:
+              name: vorpal-config
+              key: VORPAL_KEY_PATH
+        - name: VORPAL_OUTPUT_PATH
+          valueFrom:
+            configMapKeyRef:
+              name: vorpal-config
+              key: VORPAL_OUTPUT_PATH
+        - name: VORPAL_REGISTRY_URL
+          value: "https://vorpal-registry.vorpal.svc.cluster.local:23151"
+        volumeMounts:
+        - name: tls-certs
+          mountPath: /var/lib/vorpal/key
+          readOnly: true
+        - name: artifacts
+          mountPath: /var/lib/vorpal/output
+        - name: build-cache
+          mountPath: /tmp/vorpal-build
+        resources:
+          requests:
+            memory: "4Gi"
+            cpu: "2000m"
+          limits:
+            memory: "8Gi"
+            cpu: "4000m"
+        securityContext:
+          privileged: false  # Set to true if using Docker/Podman in worker
+          capabilities:
+            add:
+            - SYS_ADMIN  # Required for bubblewrap sandboxing
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - "ps aux | grep -v grep | grep vorpal"
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          tcpSocket:
+            port: 23151
+          initialDelaySeconds: 10
+          periodSeconds: 5
+      volumes:
+      - name: tls-certs
+        secret:
+          secretName: vorpal-tls
+      - name: artifacts
+        persistentVolumeClaim:
+          claimName: vorpal-artifacts
+      - name: build-cache
+        emptyDir: {}
+
+---
+# Deployment: Worker (Linux x86_64)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vorpal-worker-x86-64-linux
+  namespace: vorpal
+  labels:
+    app: vorpal
+    component: worker
+    arch: x86-64
+    os: linux
+spec:
+  replicas: 2  # Scale based on load
+  selector:
+    matchLabels:
+      app: vorpal
+      component: worker
+      arch: x86-64
+      os: linux
+  template:
+    metadata:
+      labels:
+        app: vorpal
+        component: worker
+        arch: x86-64
+        os: linux
+    spec:
+      nodeSelector:
+        kubernetes.io/arch: amd64
+        kubernetes.io/os: linux
+      containers:
+      - name: worker
+        image: vorpal:latest  # Replace with your Docker registry/image
+        imagePullPolicy: IfNotPresent
+        command:
+          - /usr/local/bin/vorpal
+        args:
+          - services
+          - start
+          - --services
+          - worker
+          - --port
+          - "23151"
+        ports:
+        - containerPort: 23151
+          name: grpc
+          protocol: TCP
+        env:
+        - name: VORPAL_PORT
+          valueFrom:
+            configMapKeyRef:
+              name: vorpal-config
+              key: VORPAL_PORT
+        - name: RUST_LOG
+          valueFrom:
+            configMapKeyRef:
+              name: vorpal-config
+              key: RUST_LOG
+        - name: VORPAL_KEY_PATH
+          valueFrom:
+            configMapKeyRef:
+              name: vorpal-config
+              key: VORPAL_KEY_PATH
+        - name: VORPAL_OUTPUT_PATH
+          valueFrom:
+            configMapKeyRef:
+              name: vorpal-config
+              key: VORPAL_OUTPUT_PATH
+        - name: VORPAL_REGISTRY_URL
+          value: "https://vorpal-registry.vorpal.svc.cluster.local:23151"
+        volumeMounts:
+        - name: tls-certs
+          mountPath: /var/lib/vorpal/key
+          readOnly: true
+        - name: artifacts
+          mountPath: /var/lib/vorpal/output
+        - name: build-cache
+          mountPath: /tmp/vorpal-build
+        resources:
+          requests:
+            memory: "4Gi"
+            cpu: "2000m"
+          limits:
+            memory: "8Gi"
+            cpu: "4000m"
+        securityContext:
+          privileged: false  # Set to true if using Docker/Podman in worker
+          capabilities:
+            add:
+            - SYS_ADMIN  # Required for bubblewrap sandboxing
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - "ps aux | grep -v grep | grep vorpal"
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          tcpSocket:
+            port: 23151
+          initialDelaySeconds: 10
+          periodSeconds: 5
+      volumes:
+      - name: tls-certs
+        secret:
+          secretName: vorpal-tls
+      - name: artifacts
+        persistentVolumeClaim:
+          claimName: vorpal-artifacts
+      - name: build-cache
+        emptyDir: {}
+
+---
+# Service: Worker (headless for internal communication)
+apiVersion: v1
+kind: Service
+metadata:
+  name: vorpal-worker
+  namespace: vorpal
+  labels:
+    app: vorpal
+    component: worker
+spec:
+  clusterIP: None  # Headless service
+  ports:
+  - port: 23151
+    targetPort: 23151
+    protocol: TCP
+    name: grpc
+  selector:
+    app: vorpal
+    component: worker
+
+---
+# HorizontalPodAutoscaler for Workers (optional)
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: vorpal-worker-aarch64-linux-hpa
+  namespace: vorpal
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: vorpal-worker-aarch64-linux
+  minReplicas: 1
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
+
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: vorpal-worker-x86-64-linux-hpa
+  namespace: vorpal
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: vorpal-worker-x86-64-linux
+  minReplicas: 1
+  maxReplicas: 10
+  metrics:
+  - type: Resource
+    resource:
+      name: cpu
+      target:
+        type: Utilization
+        averageUtilization: 70
+  - type: Resource
+    resource:
+      name: memory
+      target:
+        type: Utilization
+        averageUtilization: 80
