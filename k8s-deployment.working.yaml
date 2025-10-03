@@ -1,0 +1,386 @@
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: vorpal
+  labels:
+    app: vorpal
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: vorpal-tls
+  namespace: vorpal
+type: Opaque
+data:
+  ca.pem: "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUJ4VENDQVdxZ0F3SUJBZ0lVYjBMejJzK2o5K0ZCTzBGc3BQdHhZd0Rabi8wd0NnWUlLb1pJemowRUF3SXcKUHpFZk1CMEdBMVVFQXd3V2NtTm5aVzRnYzJWc1ppQnphV2R1WldRZ1kyVnlkREVMTUFrR0ExVUVCaE1DVlZNeApEekFOQmdOVkJBb01CbFp2Y25CaGJEQWdGdzAzTlRBeE1ERXdNREF3TURCYUdBODBNRGsyTURFd01UQXdNREF3Ck1Gb3dQekVmTUIwR0ExVUVBd3dXY21OblpXNGdjMlZzWmlCemFXZHVaV1FnWTJWeWRERUxNQWtHQTFVRUJoTUMKVlZNeER6QU5CZ05WQkFvTUJsWnZjbkJoYkRCWk1CTUdCeXFHU000OUFnRUdDQ3FHU000OUF3RUhBMElBQkd2RQpITElqL1d6N2dCSE1wNW5oUzZkYkVjcU5XeUJ5Nm5LZUY3OU4vT2lGN3BzZko5N1FIb1lvenQ2QlBEcFFKbVdiCmZnNHl5QzQzZHVxS2luMWxJb1NqUWpCQU1BNEdBMVVkRHdFQi93UUVBd0lCaGpBZEJnTlZIUTRFRmdRVWxkOVcKVUJKYlB0aEZoRklTc0Qra2R6djVScTR3RHdZRFZSMFRBUUgvQkFVd0F3RUIvekFLQmdncWhrak9QUVFEQWdOSgpBREJHQWlFQXRQVTA4YlhOU0dQaks1UTJSeVVqOVdMQ3B4MWdBVkZCb250UVB1OUhWa2NDSVFDZGIxUGF3V2hWCnJRT1NwWnFQNHRyRnk4c0ppOHBsekFPemhQK0lqdXB5QUE9PQotLS0tLUVORCBDRVJUSUZJQ0FURS0tLS0t"
+  ca.key.pem: "LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JR0hBZ0VBTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEJHMHdhd0lCQVFRZ0ZqMG9DQmdnejcvNm5TWU0Kd0kvTE5vVGRUUDBnUnF4ZksyVHNpVzJlb1MraFJBTkNBQVJyeEJ5eUkvMXMrNEFSektlWjRVdW5XeEhLalZzZwpjdXB5bmhlL1Rmem9oZTZiSHlmZTBCNkdLTTdlZ1R3NlVDWmxtMzRPTXNndU4zYnFpb3A5WlNLRQotLS0tLUVORCBQUklWQVRFIEtFWS0tLS0t"
+# Base64 encoded CA certificate
+  service.pem: "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0tCk1JSUJ0RENDQVZ1Z0F3SUJBZ0lVQ2sxbG83MVVBQTdtZ2ZzOEpYYnJtS0dHV0pFd0NnWUlLb1pJemowRUF3SXcKUHpFZk1CMEdBMVVFQXd3V2NtTm5aVzRnYzJWc1ppQnphV2R1WldRZ1kyVnlkREVMTUFrR0ExVUVCaE1DVlZNeApEekFOQmdOVkJBb01CbFp2Y25CaGJEQWdGdzAzTlRBeE1ERXdNREF3TURCYUdBODBNRGsyTURFd01UQXdNREF3Ck1Gb3dGREVTTUJBR0ExVUVBd3dKYkc5allXeG9iM04wTUZrd0V3WUhLb1pJemowQ0FRWUlLb1pJemowREFRY0QKUWdBRU8zK05LckdtcXk2ODhZbkNRZEZuMVNQSThiZDVTOGVGTENkd3M4Z0U2RkQ2dk1HVE5ZbUtpTmtWNmlmdgp6S3pDTElhYUp2NVd1ZHRZODdQREo2UkpJS05lTUZ3d0h3WURWUjBqQkJnd0ZvQVVsZDlXVUJKYlB0aEZoRklTCnNEK2tkenY1UnE0d0ZBWURWUjBSQkEwd0M0SUpiRzlqWVd4b2IzTjBNQTRHQTFVZER3RUIvd1FFQXdJSGdEQVQKQmdOVkhTVUVEREFLQmdnckJnRUZCUWNEQVRBS0JnZ3Foa2pPUFFRREFnTkhBREJFQWlBcnhIYU1jeWdHOGcwTQp1dFY1cms2UEpYamZrQ21MSE1vVHFFNzlFMUpsUGdJZ01BeG5qRTBNQmRUMVh6WUdaa3A4MlRZRW1NV0pocFVWCmtOeGlJYjJ5NUdrPQotLS0tLUVORCBDRVJUSUZJQ0FURS0tLS0t" # Base64 encoded service certificate
+  service.key.pem: "LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JR0hBZ0VBTUJNR0J5cUdTTTQ5QWdFR0NDcUdTTTQ5QXdFSEJHMHdhd0lCQVFRZ3M0aERGZDV6ZG9JNlB2LzcKTEpLR24yMm9yMkZ2TEh3bW1EZGV1a3R0OFJ1aFJBTkNBQVE3ZjQwcXNhYXJMcnp4aWNKQjBXZlZJOGp4dDNsTAp4NFVzSjNDenlBVG9VUHE4d1pNMWlZcUkyUlhxSisvTXJNSXNocG9tL2xhNTIxanpzOE1ucEVrZwotLS0tLUVORCBQUklWQVRFIEtFWS0tLS0t"
+  service.public.pem: "LS0tLS1CRUdJTiBQVUJMSUMgS0VZLS0tLS0KTUZrd0V3WUhLb1pJemowQ0FRWUlLb1pJemowREFRY0RRZ0FFTzMrTktyR21xeTY4OFluQ1FkRm4xU1BJOGJkNQpTOGVGTENkd3M4Z0U2RkQ2dk1HVE5ZbUtpTmtWNmlmdnpLekNMSWFhSnY1V3VkdFk4N1BESjZSSklBPT0KLS0tLS1FTkQgUFVCTElDIEtFWS0tLS0t"
+  # Base64 encoded service private key
+  service.secret: "MDE5OWE2ZTEtYmZiMC03ZGMyLTk0MWYtYjk3MTk0ZDBjMTc0"   # Base64 encoded service authentication token
+
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: vorpal-store
+  namespace: vorpal
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 20Gi
+
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: vorpal-store-init
+  namespace: vorpal
+spec:
+  ttlSecondsAfterFinished: 100
+  template:
+    spec:
+      restartPolicy: OnFailure
+      containers:
+      - name: init-store
+        image: busybox:1.36
+        command:
+        - sh
+        - -c
+        - |
+          mkdir -pv /var/lib/vorpal/store/artifact/alias
+          mkdir -pv /var/lib/vorpal/store/artifact/archive
+          mkdir -pv /var/lib/vorpal/store/artifact/config
+          mkdir -pv /var/lib/vorpal/store/artifact/output
+        volumeMounts:
+        - name: store
+          mountPath: /var/lib/vorpal/store
+      volumes:
+      - name: store
+        persistentVolumeClaim:
+          claimName: vorpal-store
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vorpal-registry
+  namespace: vorpal
+  labels:
+    app: vorpal
+    component: registry
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vorpal
+      component: registry
+  template:
+    metadata:
+      labels:
+        app: vorpal
+        component: registry
+    spec:
+      containers:
+      - name: registry
+        image: cr.yandex/crpaom7uglds3mbkf9u6/vorpal:latest  # Replace with your Docker registry/image
+        imagePullPolicy: IfNotPresent
+        command:
+          - /usr/local/bin/vorpal
+        args:
+          - services
+          - start
+          - --services
+          - agent,registry
+          - --port
+          - "23151"
+          - --level
+          - debug
+        ports:
+        - containerPort: 23151
+          name: grpc
+          protocol: TCP
+        volumeMounts:
+        - name: tls-certs
+          mountPath: /var/lib/vorpal/key
+          readOnly: true
+        - name: store
+          mountPath: /var/lib/vorpal/store
+        # resources:
+        #   requests:
+        #     memory: "2Gi"
+        #     cpu: "1000m"
+        #   limits:
+        #     memory: "4Gi"
+        #     cpu: "2000m"
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - "ps aux | grep -v grep | grep vorpal"
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          tcpSocket:
+            port: 23151
+          initialDelaySeconds: 10
+          periodSeconds: 5
+      imagePullSecrets:
+      - name: yandex-registry-secret
+      volumes:
+      - name: tls-certs
+        secret:
+          secretName: vorpal-tls
+      - name: store
+        persistentVolumeClaim:
+          claimName: vorpal-store
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vorpal-registry
+  namespace: vorpal
+  labels:
+    app: vorpal
+    component: registry
+spec:
+  type: NodePort
+  ports:
+  - port: 23151
+    targetPort: 23151
+    nodePort: 32151
+    protocol: TCP
+    name: grpc
+  selector:
+    app: vorpal
+    component: registry
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vorpal-agent
+  namespace: vorpal
+  labels:
+    app: vorpal
+    component: agent
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: vorpal
+      component: agent
+  template:
+    metadata:
+      labels:
+        app: vorpal
+        component: agent
+    spec:
+      initContainers:
+        - name: init-sandbox
+          image: busybox:1.36
+          command:
+          - sh
+          - -c
+          - |
+            mkdir -pv /var/lib/vorpal/sandbox
+            mkdir -pv /var/lib/vorpal/log
+      containers:
+      - name: agent
+        image: cr.yandex/crpaom7uglds3mbkf9u6/vorpal:latest  # Replace with your Docker registry/image
+        imagePullPolicy: IfNotPresent
+        command:
+          - /usr/local/bin/vorpal
+        args:
+          - services
+          - start
+          - --services
+          - agent
+          - --port
+          - "23151"
+          - --level
+          - debug
+        ports:
+        - containerPort: 23151
+          name: grpc
+          protocol: TCP
+        volumeMounts:
+        - name: tls-certs
+          mountPath: /var/lib/vorpal/key
+          readOnly: true
+        # resources:
+        #   requests:
+        #     memory: "2Gi"
+        #     cpu: "1000m"
+        #   limits:
+        #     memory: "4Gi"
+        #     cpu: "2000m"
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - "ps aux | grep -v grep | grep vorpal"
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        env:
+        - name: VORPAL_REGISTRY_URL
+          value: "https://vorpal-registry.vorpal.svc.cluster.local:23151"
+        readinessProbe:
+          tcpSocket:
+            port: 23151
+          initialDelaySeconds: 10
+          periodSeconds: 5
+      imagePullSecrets:
+      - name: yandex-registry-secret
+      volumes:
+      - name: tls-certs
+        secret:
+          secretName: vorpal-tls
+
+---
+# Service: Registry (exposed internally and externally)
+apiVersion: v1
+kind: Service
+metadata:
+  name: vorpal-agent
+  namespace: vorpal
+  labels:
+    app: vorpal
+    component: agent
+spec:
+  type: NodePort  # Change to ClusterIP for internal-only, or NodePort
+  ports:
+  - port: 23151
+    targetPort: 23151
+    nodePort: 32152
+    protocol: TCP
+    name: grpc
+  selector:
+    app: vorpal
+    component: registry
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: vorpal-worker-x86-64-linux
+  namespace: vorpal
+  labels:
+    app: vorpal
+    component: worker
+    arch: x86-64
+    os: linux
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: vorpal
+      component: worker
+      arch: x86-64
+      os: linux
+  template:
+    metadata:
+      labels:
+        app: vorpal
+        component: worker
+        arch: x86-64
+        os: linux
+    spec:
+      initContainers:
+        - name: init-sandbox
+          image: busybox:1.36
+          command:
+          - sh
+          - -c
+          - |
+            mkdir -pv /var/lib/vorpal/sandbox
+            mkdir -pv /var/lib/vorpal/log
+      nodeSelector:
+        kubernetes.io/arch: amd64
+        kubernetes.io/os: linux
+      containers:
+      - name: worker
+        image: cr.yandex/crpaom7uglds3mbkf9u6/vorpal:latest  # Replace with your Docker registry/image
+        imagePullPolicy: IfNotPresent
+        command:
+          - /usr/local/bin/vorpal
+        args:
+          - services
+          - start
+          - --services
+          - worker
+          - --port
+          - "23151"
+          - --level
+          - debug
+        ports:
+        - containerPort: 23151
+          name: grpc
+          protocol: TCP
+        env:
+        - name: VORPAL_REGISTRY_URL
+          value: "https://vorpal-registry.vorpal.svc.cluster.local:23151"
+        volumeMounts:
+        - name: tls-certs
+          mountPath: /var/lib/vorpal/key
+          readOnly: true
+        resources:
+          requests:
+            memory: "4Gi"
+            cpu: "2000m"
+          limits:
+            memory: "8Gi"
+            cpu: "4000m"
+        securityContext:
+          privileged: false
+          capabilities:
+            add:
+            - SYS_ADMIN
+        livenessProbe:
+          exec:
+            command:
+            - /bin/sh
+            - -c
+            - "ps aux | grep -v grep | grep vorpal"
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          tcpSocket:
+            port: 23151
+          initialDelaySeconds: 10
+          periodSeconds: 5
+      imagePullSecrets:
+      - name: yandex-registry-secret
+      volumes:
+      - name: tls-certs
+        secret:
+          secretName: vorpal-tls
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: vorpal-worker
+  namespace: vorpal
+  labels:
+    app: vorpal
+    component: worker
+spec:
+  type: NodePort
+  ports:
+  - port: 23151
+    targetPort: 23151
+    nodePort: 32153
+    protocol: TCP
+    name: grpc
+  selector:
+    app: vorpal
+    component: worker
